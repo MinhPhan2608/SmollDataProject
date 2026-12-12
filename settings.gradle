@@ -1,3 +1,4 @@
 rootProject.name = 'Shipshipship'
 include 'common'
-
+include 'MockGenerator'
+include 'Coordinator'
