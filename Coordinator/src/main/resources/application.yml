@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: Coordinator
+
+  datasource:
+    url: jdbc:postgresql://${SOURCE:localhost}:${PORT:5432}/${DB:ais_db}
+    username: ${USERNAME:ais_user}
+    password:  ${PASSWORD:ais_password}
+
