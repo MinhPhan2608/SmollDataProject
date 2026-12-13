@@ -2,11 +2,13 @@ package model;
 
 import enumeration.AlertType;
 import enumeration.SubType;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 
 import java.time.Instant;
 
 @Builder
+@AllArgsConstructor
 public class MaritimeAlert {
     public AlertType alertType;
     public SubType subType;

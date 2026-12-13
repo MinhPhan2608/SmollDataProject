@@ -1,5 +1,6 @@
 plugins {
     id 'java'
+    id 'com.gradleup.shadow' version '8.3.5'
 }
 
 group = 'com.demo'
@@ -18,8 +19,24 @@ dependencies {
     implementation("org.apache.flink:flink-connector-kafka:5.1.0-2.3")
 
     implementation("com.uber:h3:4.4.0")
+
+    implementation project(':common')
 }
 
 test {
     useJUnitPlatform()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+shadowJar {
+    archiveClassifier.set('')
+    manifest {
+        attributes 'Main-Class': 'MaritimeAnomalyJob'
+    }
+    mergeServiceFiles()
 }
