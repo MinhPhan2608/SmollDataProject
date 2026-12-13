@@ -1,5 +1,10 @@
 plugins {
     id 'java'
+    id 'application'
+}
+
+application {
+    mainClass = 'SyntheticAisGenerator'
 }
 
 group = 'com.demo'
@@ -13,6 +18,8 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:5.10.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     implementation("org.apache.kafka:kafka-clients:4.4.0")
+
+    implementation project(':common')
 }
 
 test {
