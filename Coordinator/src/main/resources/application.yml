@@ -7,3 +7,11 @@ spring:
     username: ${USERNAME:ais_user}
     password:  ${PASSWORD:ais_password}
 
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: spring-boot-sse-alers
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
