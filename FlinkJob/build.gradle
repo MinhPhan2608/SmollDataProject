@@ -17,8 +17,14 @@ dependencies {
     compileOnly("org.apache.flink:flink-streaming-java:2.3.1")
     implementation("org.apache.flink:flink-clients:2.3.1")
     implementation("org.apache.flink:flink-connector-kafka:5.1.0-2.3")
+    implementation("org.apache.flink:flink-connector-base:2.3.1")
 
     implementation("com.uber:h3:4.4.0")
+
+    implementation("redis.clients:jedis:2.8.0")
+    implementation("org.postgresql:postgresql:42.7.15")
+    implementation("com.zaxxer:HikariCP:7.1.0")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
 
     implementation project(':common')
 }

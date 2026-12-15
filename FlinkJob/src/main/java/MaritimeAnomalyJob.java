@@ -1,4 +1,5 @@
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import constant.KafkaConfigConstant;
 import model.AisEvent;
 import model.MaritimeAlert;
@@ -9,10 +10,13 @@ import operator.StsDetectionProcessFunction;
 import operator.VesselMonitorProcessFunction;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.api.common.functions.OpenContext;
+import org.apache.flink.api.common.serialization.SerializationSchema;
 import org.apache.flink.api.common.state.StateTtlConfig;
 import org.apache.flink.api.common.state.ValueState;
 import org.apache.flink.api.common.state.ValueStateDescriptor;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
+import org.apache.flink.connector.kafka.sink.KafkaRecordSerializationSchema;
+import org.apache.flink.connector.kafka.sink.KafkaSink;
 import org.apache.flink.connector.kafka.source.KafkaSource;
 import org.apache.flink.connector.kafka.source.enumerator.initializer.OffsetsInitializer;
 import org.apache.flink.connector.kafka.source.reader.deserializer.KafkaRecordDeserializationSchema;
@@ -21,6 +25,9 @@ import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.streaming.api.functions.KeyedProcessFunction;
 import org.apache.flink.util.Collector;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import sink.RedisVesselSink;
+import sink.TimescaleBatchSink;
+import org.apache.flink.connector.base.DeliveryGuarantee;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -84,6 +91,33 @@ public class MaritimeAnomalyJob {
         DataStream<MaritimeAlert> allAlerts = vesselAlerts.union(dedupStsAlerts);
         allAlerts.print("ALERT");
 
+
+        aisStream
+                .sinkTo(new RedisVesselSink("localhost", 6379))
+                .name("Redis-Live-Position-Sink");
+
+        String jdbcUrl = "jdbc:postgresql://localhost:5432/ais_db?reWriteBatchedInserts=true";
+        aisStream
+                .sinkTo(new TimescaleBatchSink(jdbcUrl, "ais_user", "ais_password"))
+                .name("TimescaleDB-Batch-Sink");
+
+        KafkaSink<MaritimeAlert> alertKafkaSink = KafkaSink.<MaritimeAlert>builder()
+                .setBootstrapServers("localhost:9092")
+                .setRecordSerializer(
+                        KafkaRecordSerializationSchema.<MaritimeAlert>builder()
+                                .setTopic("maritime-alerts")
+                                .setKeySerializationSchema((MaritimeAlert alert) ->
+                                        String.valueOf(alert.mmsiPrimary).getBytes(StandardCharsets.UTF_8))
+                                .setValueSerializationSchema(new AlertJsonSerializer())
+                                .build()
+                )
+                .setDeliveryGuarantee(DeliveryGuarantee.AT_LEAST_ONCE)
+                .build();
+
+        allAlerts
+                .sinkTo(alertKafkaSink)
+                .name("Kafka-Alerts-Sink");
+
         env.execute("Maritime-AIS-RealTime-Anomaly-Detection");
     }
 
@@ -104,6 +138,24 @@ public class MaritimeAnomalyJob {
             if (seenState.value() == null) {
                 seenState.update(true);
                 out.collect(alert);
+            }
+        }
+    }
+    public static class AlertJsonSerializer implements SerializationSchema<MaritimeAlert> {
+        private transient ObjectMapper mapper;
+
+        @Override
+        public void open(InitializationContext context) {
+            this.mapper = new ObjectMapper();
+        }
+
+        @Override
+        public byte[] serialize(MaritimeAlert alert) {
+            try {
+                if (mapper == null) mapper = new ObjectMapper();
+                return mapper.writeValueAsBytes(alert);
+            } catch (Exception e) {
+                throw new RuntimeException("Failed to serialize MaritimeAlert to JSON", e);
             }
         }
     }
